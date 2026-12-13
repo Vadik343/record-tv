@@ -1,0 +1,611 @@
+html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Радио Рекорд TV</title>
+    <style>
+        :root {
+            --bg: #08080a;
+            --card-bg: #16161a;
+            --card-hover: #222228;
+            --accent: #e30613;
+            --playing: #00e676;
+            --text: #ffffff;
+            --text-muted: #9a9aa5;
+        }
+
+        * { box-sizing: border-box; user-select: none; }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 26px 48px 10px;
+        }
+        .logo {
+            font-size: 32px;
+            font-weight: 900;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        .logo span { color: var(--accent); }
+        .clock {
+            font-size: 28px;
+            color: var(--text-muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .station-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 20px;
+            padding: 20px 48px;
+            flex: 1;
+            align-content: center;
+        }
+
+        .station-btn {
+            background: var(--card-bg);
+            border: 3px solid #26262c;
+            color: var(--text);
+            padding: 22px 20px;
+            border-radius: 18px;
+            font-size: 23px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: space-between;
+            min-height: 125px;
+            text-align: left;
+            position: relative;
+        }
+
+        .station-btn .sub {
+            font-size: 16px;
+            font-weight: 400;
+            color: var(--text-muted);
+            margin-top: 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 100%;
+        }
+
+        .station-btn.focused {
+            border-color: var(--accent);
+            background: var(--card-hover);
+            transform: scale(1.05);
+            box-shadow: 0 12px 30px rgba(227, 6, 19, 0.35);
+            z-index: 2;
+        }
+
+        .station-btn.playing {
+            border-color: var(--playing);
+        }
+        .station-btn.focused.playing {
+            border-color: var(--accent);
+        }
+        .station-btn.playing::after {
+            content: '● В ЭФИРЕ';
+            position: absolute;
+            top: 14px;
+            right: 16px;
+            font-size: 13px;
+            font-weight: 800;
+            color: var(--playing);
+        }
+
+        .now-playing {
+            padding: 20px 48px;
+            background: #111115;
+            border-top: 2px solid #1f1f26;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 28px;
+        }
+
+        .track-box {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex: 1;
+            min-width: 0;
+        }
+
+        #cover-art {
+            width: 72px;
+            height: 72px;
+            border-radius: 12px;
+            background: #22222a;
+            object-fit: cover;
+            flex-shrink: 0;
+            display: none;
+        }
+
+        .status-badge {
+            font-size: 32px;
+            color: var(--accent);
+            min-width: 40px;
+            text-align: center;
+        }
+
+        .track-details {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .station-title {
+            font-size: 17px;
+            color: var(--accent);
+            font-weight: 700;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+
+        #track-info {
+            font-size: 26px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .controls-info {
+            display: flex;
+            align-items: center;
+            gap: 28px;
+            flex-shrink: 0;
+        }
+
+        .volume-box {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 20px;
+            color: var(--text-muted);
+        }
+
+        .vol-bar {
+            width: 130px;
+            height: 10px;
+            background: #2a2a32;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .vol-fill {
+            height: 100%;
+            background: var(--accent);
+            width: 100%;
+        }
+
+        .hints {
+            font-size: 17px;
+            color: var(--text-muted);
+        }
+        .hints kbd {
+            background: #25252d;
+            padding: 4px 10px;
+            border-radius: 6px;
+            color: #fff;
+            font-family: inherit;
+        }
+
+        /* OLED / QLED Скринсейвер */
+        #screensaver {
+            position: fixed;
+            inset: 0;
+            background: #000000;
+            z-index: 9999;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 1.2s ease;
+        }
+        #screensaver.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        #ss-floater {
+            position: absolute;
+            display: flex;
+            align-items: center;
+            gap: 28px;
+            max-width: 820px;
+            padding: 24px;
+            transition: transform 8s linear;
+        }
+        #ss-cover {
+            width: 130px;
+            height: 130px;
+            border-radius: 16px;
+            object-fit: cover;
+            display: none;
+            opacity: 0.85;
+        }
+        #ss-station {
+            font-size: 22px;
+            color: var(--accent);
+            font-weight: 800;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+        #ss-track {
+            font-size: 34px;
+            font-weight: 700;
+            color: #cccccc;
+            line-height: 1.25;
+        }
+        #ss-time {
+            font-size: 20px;
+            color: #555555;
+            margin-top: 12px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="logo">RADIO <span>RECORD</span></div>
+        <div class="clock" id="clock">00:00</div>
+    </div>
+
+    <div class="station-grid" id="stations"></div>
+
+    <div class="now-playing">
+        <div class="track-box">
+            <div class="status-badge" id="status">⏹</div>
+            <img id="cover-art" alt="">
+            <div class="track-details">
+                <div class="station-title" id="current-station-name">Выберите волну</div>
+                <div id="track-info">Нажмите ОК на пульте для запуска</div>
+            </div>
+        </div>
+
+        <div class="controls-info">
+            <div class="volume-box">
+                <span>🔊</span>
+                <div class="vol-bar"><div class="vol-fill" id="vol-fill"></div></div>
+                <span id="vol-text">100%</span>
+            </div>
+            <div class="hints">
+                <kbd>OK</kbd> Старт/Стоп &nbsp; <kbd>◀▶▲▼</kbd> Выбор &nbsp; <kbd>Back</kbd> Пауза
+            </div>
+        </div>
+    </div>
+
+    <div id="screensaver">
+        <div id="ss-floater">
+            <img id="ss-cover" alt="">
+            <div>
+                <div id="ss-station">Radio Record</div>
+                <div id="ss-track">Ожидание эфира...</div>
+                <div id="ss-time">00:00</div>
+            </div>
+        </div>
+    </div>
+
+    <audio id="player" preload="none"></audio>
+
+    <script>
+        // Станции: slug для meta.hostingradio.ru, HLS-поток (приоритет для Vidaa OS) и AACP (запасной)
+        const STATIONS = [
+            { name: 'Record Main',    genre: 'Главный эфир',        meta: 'record',  hls: 'https://hostingradio.ru',  aacp: 'https://radiorecord.hostingradio.ru/rr_main96.aacp' },
+            { name: 'Record Deep',    genre: 'Deep House',          meta: 'deep',    hls: 'https://hostingradio.ru',    aacp: 'https://hostingradio.ru' },
+            { name: 'Synthwave',      genre: 'Retrowave / 80s',     meta: 'synth',   hls: 'https://hostingradio.ru',   aacp: 'https://hostingradio.ru' },
+            { name: 'Progressive',    genre: 'Progressive House',   meta: 'progr',   hls: 'https://hostingradio.ru',   aacp: 'https://hostingradio.ru' },
+            { name: 'Midtempo',       genre: 'Cyberpunk / Bass',    meta: 'mt',      hls: 'https://hostingradio.ru',      aacp: 'https://hostingradio.ru' },
+            { name: 'Chill-Out',      genre: 'Ambient / Downtempo', meta: 'chil',    hls: 'https://hostingradio.ru',    aacp: 'https://hostingradio.ru' },
+            { name: 'Trancemission',  genre: 'Trance / Uplifting',  meta: 'tm',      hls: 'https://hostingradio.ru',      aacp: 'https://hostingradio.ru' },
+Используйте код с осторожностью.
+{ name: 'Pirate Station', genre: 'Drum & Bass',         meta: 'ps',      hls: 'hostingradio.ru',      aacp: 'hostingradio.ru' },
+{ name: 'Russian Mix',    genre: 'Русские хиты',        meta: 'rus',     hls: 'hostingradio.ru',     aacp: 'hostingradio.ru' },
+{ name: 'Superdiskoteka', genre: 'Хиты 90-х',           meta: 'sd90',    hls: 'hostingradio.ru',    aacp: 'hostingradio.ru' },
+{ name: 'VIP House',      genre: 'Club / Vocal House',  meta: 'vip',     hls: 'hostingradio.ru',     aacp: 'hostingradio.ru' },
+{ name: 'Lo-Fi',          genre: 'Lo-Fi Beats',         meta: 'lofi',    hls: 'hostingradio.ru',    aacp: 'hostingradio.ru' },
+{ name: 'Phonk',          genre: 'Drift / Phonk',       meta: 'phonk',   hls: 'hostingradio.ru',   aacp: 'hostingradio.ru' },
+{ name: 'Techno',         genre: 'Dark / Peak Techno',  meta: 'techno',  hls: 'hostingradio.ru',  aacp: 'hostingradio.ru' },
+{ name: 'Organic',        genre: 'Organic House',       meta: 'organic', hls: 'hostingradio.ru', aacp: 'hostingradio.ru' }
+];
+const player = document.getElementById('player');
+const trackInfoEl = document.getElementById('track-info');
+const stationNameEl = document.getElementById('current-station-name');
+const statusEl = document.getElementById('status');
+const coverArtEl = document.getElementById('cover-art');
+const stationsContainer = document.getElementById('stations');
+const volFill = document.getElementById('vol-fill');
+const volText = document.getElementById('vol-text');
+const screensaver = document.getElementById('screensaver');
+const ssFloater = document.getElementById('ss-floater');
+const ssCover = document.getElementById('ss-cover');
+const ssStation = document.getElementById('ss-station');
+const ssTrack = document.getElementById('ss-track');
+const ssTime = document.getElementById('ss-time');
+let playingIndex = -1;
+let focusIndex = 0;
+let useFallbackAacp = false;
+let metaTimer = null;
+let reconnectTimer = null;
+let idleTimer = null;
+let ssMoveTimer = null;
+// Проверяем поддержку нативного HLS в браузере ТВ
+const supportsHls = Boolean(
+player.canPlayType('application/vnd.apple.mpegurl') ||
+player.canPlayType('application/x-mpegURL')
+);
+const savedStation = parseInt(localStorage.getItem('rr_last_station'), 10);
+const savedVolume = parseFloat(localStorage.getItem('rr_volume'));
+let volume = !isNaN(savedVolume) ? Math.min(1, Math.max(0, savedVolume)) : 1.0;
+function applyVolume() {
+player.volume = volume;
+const pct = Math.round(volume * 100);
+volFill.style.width = pct + '%';
+volText.textContent = pct + '%';
+localStorage.setItem('rr_volume', volume.toFixed(2));
+}
+// Создаём карточки станций
+STATIONS.forEach((st, i) => {
+const btn = document.createElement('button');
+btn.className = 'station-btn';
+btn.dataset.index = i;
+btn.innerHTML = '' + st.name + '' + st.genre + '';
+btn.addEventListener('click', () => {
+focusIndex = i;
+updateUI();
+togglePlayStation(i);
+});
+stationsContainer.appendChild(btn);
+});
+const buttons = Array.prototype.slice.call(document.querySelectorAll('.station-btn'));
+function updateUI() {
+buttons.forEach((b, i) => {
+b.classList.toggle('focused', i === focusIndex);
+b.classList.toggle('playing', i === playingIndex && !player.paused);
+});
+}
+function startStream(index) {
+const st = STATIONS[index];
+const streamUrl = (supportsHls && !useFallbackAacp) ? st.hls : st.aacp;
+player.src = streamUrl;
+player.play().catch(() => {
+statusEl.textContent = '▶';
+trackInfoEl.textContent = 'Нажмите ОК для запуска эфира';
+});
+}
+function togglePlayStation(index) {
+if (playingIndex === index) {
+if (player.paused) {
+player.play().catch(() => {});
+} else {
+player.pause();
+}
+updateUI();
+return;
+}
+playingIndex = index;
+focusIndex = index;
+useFallbackAacp = false;
+localStorage.setItem('rr_last_station', index);
+const st = STATIONS[index];
+stationNameEl.textContent = st.name;
+ssStation.textContent = st.name;
+trackInfoEl.textContent = 'Подключение к потоку...';
+statusEl.textContent = '⏳';
+coverArtEl.style.display = 'none';
+ssCover.style.display = 'none';
+startStream(index);
+updateUI();
+fetchNowPlaying(st);
+if (metaTimer) clearInterval(metaTimer);
+metaTimer = setInterval(() => fetchNowPlaying(STATIONS[playingIndex]), 15000);
+}
+player.addEventListener('playing', () => {
+statusEl.textContent = '▶';
+clearTimeout(reconnectTimer);
+updateUI();
+});
+player.addEventListener('pause', () => {
+statusEl.textContent = '⏸';
+updateUI();
+});
+player.addEventListener('waiting', () => {
+statusEl.textContent = '⏳';
+});
+player.addEventListener('error', () => {
+if (playingIndex === -1) return;
+// Если HLS не пошёл — мгновенно переключаемся на AACP поток этой же станции
+if (supportsHls && !useFallbackAacp) {
+useFallbackAacp = true;
+startStream(playingIndex);
+return;
+}
+statusEl.textContent = '🔄';
+trackInfoEl.textContent = 'Переподключение к эфиру...';
+clearTimeout(reconnectTimer);
+reconnectTimer = setTimeout(() => {
+useFallbackAacp = false;
+startStream(playingIndex);
+}, 3000);
+});
+// Получение метаданных по формату meta.hostingradio.ru/radiorecord/record/{meta}/current.json
+async function fetchNowPlaying(st) {
+if (!st) return;
+try {
+const url = 'https://meta.hostingradio.ru/radiorecord/record/' + st.meta + '/current.json';
+const res = await fetch(url);
+if (!res.ok) throw new Error();
+const data = await res.json();
+// Поддержка структуры { current: { artist, song, image200 } }
+const cur = data.current || data;
+const artist = cur.artist || '';
+const song = cur.song || cur.title || '';
+const title = artist ? (artist + ' — ' + song) : (song || (st.name + ' — Прямой эфир'));
+trackInfoEl.textContent = title;
+ssTrack.textContent = title;
+const imgUrl = cur.image200 || cur.image600 || cur.image100 || '';
+if (imgUrl && !cur.noShow) {
+coverArtEl.src = imgUrl;
+coverArtEl.style.display = 'block';
+ssCover.src = imgUrl;
+ssCover.style.display = 'block';
+} else {
+coverArtEl.style.display = 'none';
+ssCover.style.display = 'none';
+}
+} catch (e) {
+if (trackInfoEl.textContent.indexOf('Подключение') !== -1) {
+const fallback = st.name + ' — Прямой эфир';
+trackInfoEl.textContent = fallback;
+ssTrack.textContent = fallback;
+}
+}
+}
+// Пространственная навигация по координатам кнопок
+function moveFocus(direction) {
+const currentRect = buttons[focusIndex].getBoundingClientRect();
+const cx = currentRect.left + currentRect.width / 2;
+const cy = currentRect.top + currentRect.height / 2;
+let bestIndex = -1;
+let bestScore = Infinity;
+buttons.forEach((btn, i) => {
+if (i === focusIndex) return;
+const rect = btn.getBoundingClientRect();
+const bx = rect.left + rect.width / 2;
+const by = rect.top + rect.height / 2;
+const dx = bx - cx;
+const dy = by - cy;
+let isValid = false;
+let primaryDist = 0;
+let secondaryDist = 0;
+if (direction === 'LEFT' && dx < -10) {
+isValid = true; primaryDist = Math.abs(dx); secondaryDist = Math.abs(dy);
+} else if (direction === 'RIGHT' && dx > 10) {
+isValid = true; primaryDist = Math.abs(dx); secondaryDist = Math.abs(dy);
+} else if (direction === 'UP' && dy < -10) {
+isValid = true; primaryDist = Math.abs(dy); secondaryDist = Math.abs(dx);
+} else if (direction === 'DOWN' && dy > 10) {
+isValid = true; primaryDist = Math.abs(dy); secondaryDist = Math.abs(dx);
+}
+if (isValid) {
+const score = primaryDist + secondaryDist * 2.5;
+if (score < bestScore) {
+bestScore = score;
+bestIndex = i;
+}
+}
+});
+if (bestIndex !== -1) {
+focusIndex = bestIndex;
+updateUI();
+}
+}
+// Скринсейвер от выгорания экрана
+function resetIdleTimer() {
+if (screensaver.classList.contains('active')) {
+screensaver.classList.remove('active');
+clearInterval(ssMoveTimer);
+}
+clearTimeout(idleTimer);
+idleTimer = setTimeout(startScreensaver, 45000);
+}
+function startScreensaver() {
+if (player.paused) return;
+screensaver.classList.add('active');
+moveScreensaverText();
+ssMoveTimer = setInterval(moveScreensaverText, 9000);
+}
+function moveScreensaverText() {
+const maxX = Math.max(100, window.innerWidth - 840);
+const maxY = Math.max(100, window.innerHeight - 240);
+const x = Math.floor(Math.random() * maxX);
+const y = Math.floor(Math.random() * maxY);
+ssFloater.style.transform = 'translate(' + x + 'px, ' + y + 'px)';
+}
+function updateClock() {
+const now = new Date();
+const h = String(now.getHours()).padStart(2, '0');
+const m = String(now.getMinutes()).padStart(2, '0');
+const timeStr = h + ':' + m;
+document.getElementById('clock').textContent = timeStr;
+ssTime.textContent = timeStr;
+}
+// Управление пультом ДУ (Vidaa OS / Hisense)
+document.addEventListener('keydown', (ev) => {
+const wasScreensaver = screensaver.classList.contains('active');
+resetIdleTimer();
+if (wasScreensaver) {
+ev.preventDefault();
+return;
+}
+switch (ev.keyCode) {
+case 37: // Left
+moveFocus('LEFT'); ev.preventDefault(); break;
+case 39: // Right
+moveFocus('RIGHT'); ev.preventDefault(); break;
+case 38: // Up
+moveFocus('UP'); ev.preventDefault(); break;
+case 40: // Down
+moveFocus('DOWN'); ev.preventDefault(); break;
+case 13: // OK
+togglePlayStation(focusIndex); ev.preventDefault(); break;
+case 415: // Play
+if (playingIndex !== -1) player.play();
+else togglePlayStation(focusIndex);
+ev.preventDefault(); break;
+case 19:  // Pause
+case 413: // Stop
+player.pause(); ev.preventDefault(); break;
+case 447: // Volume Up
+case 187: // +
+volume = Math.min(1, volume + 0.1);
+applyVolume(); ev.preventDefault(); break;
+case 448: // Volume Down
+case 189: // -
+volume = Math.max(0, volume - 0.1);
+applyVolume(); ev.preventDefault(); break;
+case 461: // Back (Hisense / Vidaa)
+case 8:   // Backspace
+if (!player.paused) {
+player.pause();
+} else if (typeof window.close === 'function') {
+window.close();
+}
+ev.preventDefault(); break;
+}
+});
+// Инициализация
+applyVolume();
+updateClock();
+setInterval(updateClock, 10000);
+resetIdleTimer();
+if (!isNaN(savedStation) && savedStation >= 0 && savedStation < STATIONS.length) {
+focusIndex = savedStation;
+togglePlayStation(savedStation);
+} else {
+updateUI();
+}
+
+
+
+<FollowUp>
+Проверьте запуск на телевизоре и дайте знать, если понадобится скорректировать:
+* **Набор станций** или их порядок в сетке
+* **Таймер скринсейвера** (сейчас установлено 45 секунд)
+* **Поведение кнопки Back** (например, возврат из паузы или закрытие приложения)
+</FollowUp>
