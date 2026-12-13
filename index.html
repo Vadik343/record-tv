@@ -353,13 +353,13 @@
         var savedVolume  = parseFloat(safeGet('rr_volume'));
         var volume = !isNaN(savedVolume) ? Math.min(1, Math.max(0, savedVolume)) : 1.0;
 
-        function applyVolume() {
-            player.volume = volume;
-            var pct = Math.round(volume * 100);
-            volFill.style.width = pct + '%';
-            volText.textContent = pct + '%';
-            localStorage.setItem('rr_volume', volume.toFixed(2));
-        }
+      function applyVolume() {
+        player.volume = volume;
+        var pct = Math.round(volume * 100);
+        volFill.style.width = pct + '%';
+        volText.textContent = pct + '%';
+        safeSet('rr_volume', volume.toFixed(2));
+    }
 
         STATIONS.forEach(function(st, i) {
             var btn = document.createElement('button');
