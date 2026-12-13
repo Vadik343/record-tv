@@ -382,7 +382,7 @@
             var st = STATIONS[index];
             player.src = (supportsHls && !useFallbackAacp) ? st.hls : st.aacp;
             player.play().catch(function() {
-                statusEl.textContent = '▶';
+                statusEl.textContent = '⏸';
                 trackInfoEl.textContent = 'Нажмите ОК для запуска эфира';
             });
         }
@@ -397,8 +397,7 @@
             playingIndex = index;
             focusIndex = index;
             useFallbackAacp = false;
-            localStorage.setItem('rr_last_station', index);
-
+            safeSet('rr_last_station', index);
             var st = STATIONS[index];
             stationNameEl.textContent = st.name;
             ssStation.textContent = st.name;
